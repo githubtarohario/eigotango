@@ -2,6 +2,7 @@ import { redis, SCORES_KEY as KEY } from '../lib/redis.js';
 import { json } from '../lib/auth.js';
 import { currentUser } from '../lib/users.js';
 import { percent, toRanking } from '../lib/ranking.js';
+import { awardItem } from '../lib/collection.js';
 
 const KEEP = 500;          // 保持する上位件数
 const LIMIT = 100;         // 返す件数
@@ -49,5 +50,10 @@ export async function POST(request) {
   await redis.zremrangebyrank(KEY, 0, -(KEEP + 1));
 
   const rank = (await ranking()).find((r) => r.id === entry.id)?.rank ?? null;
-  return json(201, { entry, rank });
+  // 100点ならアイテムを1つ渡す（失敗しても得点の登録は成功として返す）
+  let item = null;
+  if (score === 100) {
+    try { item = await awardItem(user.id); } catch (e) { console.error('awardItem', e); }
+  }
+  return json(201, { entry, rank, item });
 }

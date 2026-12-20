@@ -6,6 +6,8 @@ Upstash Redis に保存してオンラインランキングを共有します。
 
 ## 遊び方
 - ユーザーIDとパスワードでログイン（はじめての人は「新規登録」）
+- 最後にボーナス問題（動物のシルエットを見て英単語を選ぶ）を1問出題する。点数・ランキングには含めない
+- 100点を取ると、オリジナルアイテム（16種類・レア度3段階）がランダムで1つもらえる。「アイテム」タブで確認できる。中身と確率は `lib/collection.js`、保存先は Redis の `flashcard:collection:<id>`
 - ログイン画面には `images/login/` の画像から1枚をランダムに表示する。画像を入れ替えたら `node tools/make-login-list.mjs` で `list.json` を作り直してからアップする（画像は権利を持っているものだけを使う）
 - ページが登録されたセットでは、ページ範囲（例：124〜130）を指定して出題できる
 - 出題数を選んでスタート
@@ -43,6 +45,7 @@ vercel --prod
 ## API
 - `GET /api/scores` … 上位100件
 - `POST /api/scores` …（ログイン必須）`{ correct, total, source }` を登録（上位500件を保持）
+- `GET /api/collection` …（ログイン必須）集めたアイテム
 - `POST /api/auth` … `{ action: "register" | "login" | "logout", id, name, password }`（ログイン後は `Authorization: Bearer <token>`）
 - `GET /api/auth` … ログイン中のユーザー
 - `GET/PUT/DELETE /api/admin-users` …（管理者）ユーザー一覧・パスワード再設定・削除

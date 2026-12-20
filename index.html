@@ -16,6 +16,7 @@
     <nav id="main-nav" hidden>
       <button class="tab active" data-view="home">プレイ</button>
       <button class="tab" data-view="ranking">記録</button>
+      <button class="tab" data-view="collection">アイテム</button>
       <button class="tab" data-view="words">問題データ</button>
     </nav>
   </header>
@@ -116,6 +117,7 @@
       </div>
       <div class="timer"><div id="timer-bar"></div></div>
       <div class="flashcard">
+        <div id="quiz-silhouette" class="silhouette" role="img" aria-label="動物のシルエット" hidden></div>
         <div id="quiz-word" class="word">word</div>
         <div id="quiz-feedback" class="feedback"></div>
         <div id="quiz-explanation" class="explanation"></div>
@@ -130,6 +132,10 @@
         <p class="result-score"><span id="result-score">0</span> 点<small> ／ 100点満点</small></p>
         <p id="result-detail" class="result-detail"></p>
         <p id="result-saved" class="info"></p>
+        <div id="result-item" class="item-get" hidden>
+          <div id="result-item-emoji" class="item-emoji"></div>
+          <div><b id="result-item-title"></b><br><span id="result-item-name"></span></div>
+        </div>
         <div class="row">
           <button id="retry-btn" class="primary">もう一度</button>
           <button id="to-ranking-btn">記録を見る</button>
@@ -143,6 +149,16 @@
     </section>
 
     <!-- 記録 -->
+    <!-- アイテム -->
+    <section id="view-collection" class="view">
+      <div class="card">
+        <h2>アイテムコレクション</h2>
+        <p id="collection-status" class="info"></p>
+        <div id="collection-list" class="item-grid"></div>
+        <p class="hint">100点を取るたびに、ランダムで1つもらえます。</p>
+      </div>
+    </section>
+
     <section id="view-ranking" class="view">
       <div class="card">
         <h2>得点ランキング</h2>

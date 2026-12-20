@@ -232,6 +232,25 @@ function makeChoices(answer) {
   return shuffle([answer.ja, ...wrong]);
 }
 
+// ===== シルエット問題（ボーナス） =====
+// 動物の絵文字を黒く塗って表示し、答えたあとに色を出す。点数とランキングには含めない
+const SILHOUETTES = [
+  ['🐘', 'elephant', 'ゾウ'], ['🦒', 'giraffe', 'キリン'], ['🐇', 'rabbit', 'ウサギ'],
+  ['🐢', 'turtle', 'カメ'], ['🐌', 'snail', 'カタツムリ'], ['🦀', 'crab', 'カニ'],
+  ['🦋', 'butterfly', 'チョウ'], ['🦘', 'kangaroo', 'カンガルー'], ['🐊', 'crocodile', 'ワニ'],
+  ['🐧', 'penguin', 'ペンギン'], ['🐙', 'octopus', 'タコ'], ['🦂', 'scorpion', 'サソリ'],
+  ['🐬', 'dolphin', 'イルカ'], ['🐫', 'camel', 'ラクダ'], ['🐍', 'snake', 'ヘビ'], ['🐓', 'rooster', 'オンドリ'],
+];
+function makeSilhouette() {
+  const picks = shuffle(SILHOUETTES.slice()).slice(0, CHOICE_COUNT);
+  const answer = Math.floor(Math.random() * picks.length);
+  const [emoji, en, ja] = picks[answer];
+  return {
+    q: 'このシルエットの動物は英語で？', choices: picks.map((p) => p[1]), answer,
+    ex: `${en} ＝ ${ja}`, emoji, bonus: true,
+  };
+}
+
 function startQuiz() {
   if (!user) { showView('login'); return; }
   const name = user.name;
@@ -243,7 +262,9 @@ function startQuiz() {
     name,
     source: [wordsSource, rangeLabel()].filter(Boolean).join(' '),
     timeLimit: Number($('time-limit').value) * 1000,
-    questions: shuffle(pool).slice(0, count),
+    questions: [...shuffle(pool).slice(0, count), makeSilhouette()],
+    total: count,        // 点数の対象になる問題数（ボーナスを除く）
+    bonusCorrect: false,
     index: 0,
     score: 0,
     correct: 0,
@@ -269,7 +290,10 @@ function nextQuestion() {
   }
   quiz.answered = false;
 
-  $('quiz-progress').textContent = `${quiz.index + 1} / ${quiz.questions.length}`;
+  $('quiz-progress').textContent = q.bonus ? 'ボーナス問題' : `${quiz.index + 1} / ${quiz.total}`;
+  $('quiz-silhouette').hidden = !q.bonus;
+  $('quiz-silhouette').textContent = q.emoji || '';
+  $('quiz-silhouette').classList.remove('reveal');
   $('quiz-score').textContent = `${quiz.score} 点`;
   const prompt = describeItem(q).prompt;
   $('quiz-word').textContent = prompt;
@@ -316,8 +340,11 @@ function answer(choiceIndex) {
   const fb = $('quiz-feedback');
 
   if (isCorrect) {
-    quiz.correct++;
-    quiz.score = percent(quiz.correct, quiz.questions.length);
+    if (q.bonus) quiz.bonusCorrect = true;
+    else {
+      quiz.correct++;
+      quiz.score = percent(quiz.correct, quiz.total);
+    }
     fb.textContent = '正解！';
     fb.className = 'feedback ok';
   } else {
@@ -325,7 +352,7 @@ function answer(choiceIndex) {
     fb.className = 'feedback ng';
     const d = describeItem(q);
     quiz.mistakes.push({
-      en: d.prompt,
+      en: q.bonus ? `ボーナス：${q.emoji}` : d.prompt,
       ja: d.answer + (q.ex ? `（${q.ex}）` : ''),
       yours: choiceIndex === -1 ? '（時間切れ）' : quiz.choices[choiceIndex],
     });
@@ -338,6 +365,7 @@ function answer(choiceIndex) {
     else if (i === choiceIndex) buttons[i].classList.add('wrong');
   }
   $('quiz-score').textContent = `${quiz.score} 点`;
+  $('quiz-silhouette').classList.add('reveal');
   if (q.ex) $('quiz-explanation').textContent = `解説：${q.ex}`;
 
   setTimeout(() => {
@@ -348,7 +376,7 @@ function answer(choiceIndex) {
 }
 
 function finishQuiz() {
-  const total = quiz.questions.length;
+  const total = quiz.total;
   const record = {
     userId: user.id,
     name: quiz.name,
@@ -369,10 +397,13 @@ function finishQuiz() {
 
   $('result-score').textContent = record.score;
   $('result-detail').textContent =
-    `${record.name} さん：${total}問中 ${record.correct}問正解（正答率 ${Math.round(record.correct / total * 100)}%）`;
+    `${record.name} さん：${total}問中 ${record.correct}問正解（正答率 ${Math.round(record.correct / total * 100)}%）` +
+    `　ボーナス問題：${quiz.bonusCorrect ? '正解！' : '不正解'}`;
   $('result-saved').textContent = `${bestText} オンラインランキングに登録中…`;
+  showItemGet(null);
   postScore(record)
     .then((res) => {
+      showItemGet(res.item);
       $('result-saved').textContent = `${bestText} ランキング登録完了：全体 ${res.rank ?? '-'} 位`;
     })
     .catch((e) => {
@@ -561,12 +592,52 @@ async function showLoginImage() {
   img.src = 'images/login/' + encodeURIComponent(file);
 }
 
+// ===== アイテムコレクション =====
+const RARITY = { 1: 'ふつう', 2: '★ レア', 3: '★★ 超レア' };
+
+function showItemGet(item) {
+  $('result-item').hidden = !item;
+  if (!item) return;
+  $('result-item').className = `item-get rarity-${item.rarity}`;
+  $('result-item-emoji').textContent = item.emoji;
+  $('result-item-title').textContent = item.isNew ? '新しいアイテムをゲット！' : `アイテムをゲット！（${item.count}個目）`;
+  $('result-item-name').textContent = `${item.name}（${RARITY[item.rarity]}）`;
+}
+
+async function renderCollection() {
+  const box = $('collection-list');
+  const status = $('collection-status');
+  box.innerHTML = '';
+  status.textContent = '読み込み中…';
+  try {
+    const res = await fetch('/api/collection', { headers: authHeader(), cache: 'no-store' });
+    if (!res.ok) throw new Error(res.status);
+    const { items } = await res.json();
+    box.innerHTML = '';
+    items.forEach((x) => {
+      const div = document.createElement('div');
+      div.className = `item rarity-${x.rarity}` + (x.count ? '' : ' locked');
+      div.innerHTML = '<div class="item-emoji"></div><b></b><small></small>';
+      div.children[0].textContent = x.emoji;
+      div.children[1].textContent = x.count ? x.name : '？？？';
+      div.children[2].textContent = RARITY[x.rarity] + (x.count > 1 ? ` ×${x.count}` : '');
+      box.appendChild(div);
+    });
+    const got = items.filter((x) => x.count).length;
+    status.textContent = `${items.length}種類中 ${got}種類` + (got === items.length ? '　コンプリート！' : '');
+  } catch (e) {
+    status.textContent = e.message === '401'
+      ? 'ログインの有効期限が切れました。ログインし直してください。' : 'アイテムを読み込めませんでした。';
+  }
+}
+
 function showView(name) {
   document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
   $(`view-${name}`).classList.add('active');
   document.querySelectorAll('.tab[data-view]').forEach((t) =>
     t.classList.toggle('active', t.dataset.view === name));
   if (name === 'ranking') renderRanking();
+  if (name === 'collection') renderCollection();
   if (name === 'login') showLoginImage();
 }
 

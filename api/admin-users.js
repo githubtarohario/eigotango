@@ -1,5 +1,6 @@
 import { redis } from '../lib/redis.js';
 import { guard, json } from '../lib/auth.js';
+import { deleteCollections } from '../lib/collection.js';
 import { ID_RULE, PASS_MIN, PASS_MAX, listUsers, deleteUsers, resetPassword } from '../lib/users.js';
 
 async function readBody(request) {
@@ -38,5 +39,7 @@ export async function DELETE(request) {
   const body = await readBody(request);
   const ids = Array.isArray(body?.ids) ? body.ids.map(String).filter((id) => ID_RULE.test(id)).slice(0, 500) : [];
   if (!ids.length) return json(400, { error: '削除するユーザーを選んでください' });
-  return json(200, { removed: await deleteUsers(ids) });
+  const removed = await deleteUsers(ids);
+  await deleteCollections(ids); // 集めたアイテムも消す
+  return json(200, { removed });
 }
